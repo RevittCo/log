@@ -3,7 +3,6 @@
 </div>
 
 [![License][License-Image]][License-URL]
-[![Release][Release-Image]][Release-URL]
 
 [License-URL]: https://opensource.org/licenses/MIT
 [License-Image]: https://img.shields.io/badge/License-MIT-yellow.svg
