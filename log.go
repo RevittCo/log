@@ -33,6 +33,9 @@ func NewLogger(h slog.Handler) Logger {
 }
 
 func (l *logger) Log(level Level, msg string, attrs ...any) {
+	if !l.Enabled(context.Background(), level) {
+		return
+	}
 	callerPC := func(skip int) uintptr {
 		var pcs [1]uintptr
 		runtime.Callers(skip, pcs[:])
@@ -40,7 +43,7 @@ func (l *logger) Log(level Level, msg string, attrs ...any) {
 	}
 	rec := slog.NewRecord(time.Now(), level.Level(), msg, callerPC(5))
 	rec.Add(attrs...)
-	l.logger.Handler().Handle(context.Background(), rec)
+	_ = l.logger.Handler().Handle(context.Background(), rec)
 }
 
 func (l *logger) Debug(msg string, ctx ...interface{}) {
