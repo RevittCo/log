@@ -32,38 +32,49 @@ func NewLogger(h slog.Handler) Logger {
 	}
 }
 
-func (l *logger) Log(level Level, msg string, attrs ...any) {
+// log records the call site skip frames above its own caller.
+//
+// Every exported entry point has to pass its own depth. A single constant
+// cannot serve both paths: logger.Info reaches user code one frame sooner
+// than the package-level log.Info, which goes through the wrapper in root.go.
+// The old fixed skip of 5 was calibrated for the package path, so callers
+// holding a Logger value were attributed to whatever ran above them — a test
+// was reported as testing/testing.go:1934. The source location is the field
+// log aggregators correlate on, so a wrong one is worse than none.
+func (l *logger) log(skip int, level Level, msg string, attrs ...any) {
 	if !l.Enabled(context.Background(), level) {
 		return
 	}
-	callerPC := func(skip int) uintptr {
-		var pcs [1]uintptr
-		runtime.Callers(skip, pcs[:])
-		return pcs[0]
-	}
-	rec := slog.NewRecord(time.Now(), level.Level(), msg, callerPC(5))
+	var pcs [1]uintptr
+	// +2 clears runtime.Callers itself and this frame.
+	runtime.Callers(skip+2, pcs[:])
+	rec := slog.NewRecord(time.Now(), level.Level(), msg, pcs[0])
 	rec.Add(attrs...)
 	_ = l.logger.Handler().Handle(context.Background(), rec)
 }
 
+func (l *logger) Log(level Level, msg string, attrs ...any) {
+	l.log(1, level, msg, attrs...)
+}
+
 func (l *logger) Debug(msg string, ctx ...interface{}) {
-	l.Log(LevelDebug, msg, ctx...)
+	l.log(1, LevelDebug, msg, ctx...)
 }
 
 func (l *logger) Info(msg string, ctx ...interface{}) {
-	l.Log(LevelInfo, msg, ctx...)
+	l.log(1, LevelInfo, msg, ctx...)
 }
 
 func (l *logger) Warn(msg string, ctx ...any) {
-	l.Log(LevelWarn, msg, ctx...)
+	l.log(1, LevelWarn, msg, ctx...)
 }
 
 func (l *logger) Error(msg string, ctx ...interface{}) {
-	l.Log(LevelError, msg, ctx...)
+	l.log(1, LevelError, msg, ctx...)
 }
 
 func (l *logger) Crit(msg string, ctx ...interface{}) {
-	l.Log(LevelCrit, msg, ctx...)
+	l.log(1, LevelCrit, msg, ctx...)
 	os.Exit(1)
 }
 

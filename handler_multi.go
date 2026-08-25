@@ -12,9 +12,19 @@ type MultiHandler struct {
 	handlers []slog.Handler
 }
 
+// NewMultiHandler drops nil entries rather than storing them. Enabled and
+// Handle call straight through to each element, so a nil that reaches the
+// slice panics on the next log call instead of at the mistake.
 func NewMultiHandler(handlers ...slog.Handler) slog.Handler {
+	kept := make([]slog.Handler, 0, len(handlers))
+	for _, handler := range handlers {
+		if handler != nil {
+			kept = append(kept, handler)
+		}
+	}
+
 	return &MultiHandler{
-		handlers: handlers,
+		handlers: kept,
 	}
 }
 
@@ -44,9 +54,6 @@ func (h *MultiHandler) Handle(ctx context.Context, r slog.Record) error {
 func (h *MultiHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	handlers := make([]slog.Handler, len(h.handlers))
 	for i, handler := range h.handlers {
-		if handler == nil {
-			continue
-		}
 		handlers[i] = handler.WithAttrs(attrs)
 	}
 
@@ -60,13 +67,7 @@ func (h *MultiHandler) WithGroup(name string) slog.Handler {
 
 	handlers := make([]slog.Handler, len(h.handlers))
 	for i, handler := range h.handlers {
-		if handler == nil {
-			continue
-		}
 		handlers[i] = handler.WithGroup(name)
-		if handlers[i] == nil {
-			return nil
-		}
 	}
 
 	return NewMultiHandler(handlers...)
